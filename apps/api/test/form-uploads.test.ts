@@ -157,7 +157,7 @@ describe("temp files", () => {
   });
 
   it("are removed when the handler refuses the file", async () => {
-    expect((await dee.post(scheduleFile()).attach("file", Buffer.from("%PDF-1.4"), "week.pdf").expect(422)).body.error.code).toBe("not_a_spreadsheet");
+    expect((await dee.post(scheduleFile()).attach("file", Buffer.from("PK\u0003\u0004"), "week.docx").expect(422)).body.error.code).toBe("not_a_spreadsheet");
     expect(await temps()).toEqual([]);
   });
 });

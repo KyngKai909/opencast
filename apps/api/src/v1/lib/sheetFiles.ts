@@ -6,7 +6,8 @@
 // the values the file holds are read: formulas and macros are never run, a formula's last value is
 // what's read. Old .xls files aren't read (save it as .xlsx). Merged cells: across, the value is
 // repeated in each cell; down, the cells under the first are marked (`continues`), so a time grid
-// can run a title on through them.
+// can run a title on through them. 2026-12-19 (A253): a PDF is read too, by lib/sheetPdf.ts (its text
+// rebuilt into rows), into the same table.
 
 import { unzipSync } from "fflate";
 import type { SheetKind } from "@opencast/contracts";
@@ -29,7 +30,17 @@ export interface SheetTable {
   continues: Set<string>;
 }
 
-export type SheetErrorCode = "not_a_spreadsheet" | "old_excel" | "no_tab" | "web_page";
+export type SheetErrorCode =
+  | "not_a_spreadsheet"
+  | "old_excel"
+  | "no_tab"
+  | "web_page"
+  // A253 (2026-12-19): a PDF that's a picture (no text), locked with a password, damaged, too long or too big.
+  | "scanned_pdf"
+  | "locked_pdf"
+  | "damaged_pdf"
+  | "too_many_pages"
+  | "too_big";
 
 export class SheetError extends Error {
   constructor(
@@ -70,7 +81,7 @@ export function googleSheetCsvUrl(url: string): string | null {
   return g.published ? `https://docs.google.com/spreadsheets/d/e/${g.id}/pub?output=csv${tab}` : `https://docs.google.com/spreadsheets/d/${g.id}/export?format=csv${tab}`;
 }
 
-const SHEET_PATH = /\.(csv|tsv|tab|xlsx|ods|xls)$/i;
+const SHEET_PATH = /\.(csv|tsv|tab|xlsx|ods|xls|pdf)$/i;
 
 /** The kind a link's (or a file's) name says, if any. */
 export function kindFromName(name: string): SheetKind | "xls" | null {
@@ -80,7 +91,7 @@ export function kindFromName(name: string): SheetKind | "xls" | null {
   return ext === "tab" ? "tsv" : (ext as SheetKind | "xls");
 }
 
-/** Whether an address is a spreadsheet's: a Google Sheet, or a file ending .csv, .tsv, .xlsx, .ods (or .xls, refused when read). */
+/** Whether an address is a spreadsheet's: a Google Sheet, or a file ending .csv, .tsv, .xlsx, .ods (or .xls, refused when read); A253, or .pdf. */
 export function isSheetAddress(url: string): boolean {
   if (googleSheet(url)) return true;
   try {
@@ -90,9 +101,10 @@ export function isSheetAddress(url: string): boolean {
   }
 }
 
-/** A spreadsheet's content types. */
+/** A spreadsheet's content types (A253: and a PDF's). */
 export function kindFromType(contentType: string | null): SheetKind | "xls" | null {
   const t = (contentType ?? "").toLowerCase();
+  if (t.includes("application/pdf") || t.includes("application/x-pdf")) return "pdf";
   if (t.includes("spreadsheetml")) return "xlsx";
   if (t.includes("opendocument.spreadsheet")) return "ods";
   if (t.includes("ms-excel")) return "xls";

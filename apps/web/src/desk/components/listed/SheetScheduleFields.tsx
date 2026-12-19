@@ -5,6 +5,7 @@
 // market's) or chosen. "Check it" reads it now without saving (A241's rule that nothing is made
 // up, shown before it's saved): what was read, the tab, the zone and why, the cells it skipped,
 // and the first airings to come. A sheet that isn't public says so, and how to fix it.
+// A253 (2026-12-19): a PDF too (its link, or the file), read for its text as a spreadsheet is.
 import { useRef, useState } from "react";
 import { networkApi, SHEET_FILE_MAX_BYTES, type ListedSource, type Market, type SchedulePreview, type SheetRead } from "@opencast/contracts";
 import { Button, clock, clockRange, Field, Notice, Segmented, SelectField } from "@opencast/ui";
@@ -41,7 +42,7 @@ export function sheetDraftOf(s?: ListedSource): SheetDraft {
 
 /** What's wrong with the fields, by field ("sheetUrl", "sheetFile"); empty when they can be saved. */
 export function sheetProblems(d: SheetDraft, editing?: ListedSource): Record<string, string> {
-  if (d.from === "link") return isSheetLink(d.url) ? {} : { sheetUrl: "Paste the link to their spreadsheet: a Google Sheet, or a .csv, .tsv, .xlsx or .ods file." };
+  if (d.from === "link") return isSheetLink(d.url) ? {} : { sheetUrl: "Paste the link to their spreadsheet: a Google Sheet, or a .csv, .tsv, .xlsx, .ods or .pdf file." };
   if (d.file) return d.file.size > SHEET_FILE_MAX_BYTES ? { sheetFile: "Use a file of 2 MB or less." } : {};
   return editing?.schedule?.source === "file" ? {} : { sheetFile: "Choose their spreadsheet file." };
 }
@@ -152,7 +153,7 @@ export function SheetScheduleFields({
           label="Spreadsheet link"
           type="url"
           placeholder="https://docs.google.com/spreadsheets/…"
-          help="A Google Sheet, published to the web or shared with anyone with the link, or a link to a .csv, .tsv, .xlsx or .ods file. Read again every hour. A tab in the link is the one read."
+          help="A Google Sheet, published to the web or shared with anyone with the link, or a link to a .csv, .tsv, .xlsx, .ods or .pdf file. Read again every hour. A tab in the link is the one read."
           value={d.url}
           onChange={(e) => set({ url: e.target.value })}
           error={errors.sheetUrl}
@@ -182,7 +183,7 @@ export function SheetScheduleFields({
               }}
             />
           </div>
-          <p className="nd-form__note">An .xlsx, .ods, .csv or .tsv file, 2 MB at most. What's read from it is kept, not the file: upload it again when their schedule changes. Formulas and macros are never run.</p>
+          <p className="nd-form__note">An .xlsx, .ods, .csv, .tsv or .pdf file, 2 MB at most. What's read from it is kept, not the file: upload it again when their schedule changes. Formulas and macros are never run. A PDF is read for its text: a scan of a printed schedule has none.</p>
           {errors.sheetFile && <p className="nd-form__error">{errors.sheetFile}</p>}
         </div>
       )}

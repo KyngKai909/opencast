@@ -16,7 +16,8 @@
 //
 // A248: spreadsheets (../sheets.ts). A Google Sheet's link, or a .csv, .tsv, .xlsx or .ods link,
 // answers a canned week grid (a shared link with "private" in its id isn't public); an uploaded
-// file answers a canned weekday sheet. Never fetched, never opened.
+// file answers a canned weekday sheet. Never fetched, never opened. A253: a .pdf link or file too
+// (a file named with "scan" is a scan with no text, one with "locked" has a password).
 //
 // A249: an XMLTV guide's address (an .xml.gz file, or i.mjh.nz's) answers a canned read of one
 // channel of a 427-channel guide (../guides.ts); without #channel= it has none picked. "Find this
@@ -47,7 +48,7 @@ import { advanceHealth, publishExternalOff } from "../external";
 import { isAdminNow } from "../settingsDb";
 import { isIptvOrgAddress, parseIptvList, SAMPLE_LIST } from "../iptv";
 import { foundGuides, goneFromGuide, guideAirings, guideChannel, guideRead, isGuideAddress, notInGuide, PICK_CHANNEL } from "../guides";
-import { atticAirings, atticRead, isSheetLink, kindOfFile, NO_SHOWS, NOT_PUBLIC, notPublicLink, weeklyAirings, weeklyFileRead } from "../sheets";
+import { atticAirings, atticRead, isSheetLink, kindOfFile, LOCKED_PDF, NO_SHOWS, NOT_A_SHEET, NOT_PUBLIC, notPublicLink, SCANNED_PDF, weeklyAirings, weeklyFileRead } from "../sheets";
 import { bodyOf, fail, needsAdmin, needsDesk, path, reply } from "../respond";
 import { valueAt } from "../settingsDb";
 import { channelOnBand } from "./creators";
@@ -318,8 +319,11 @@ function scheduleOf(sc: ListedScheduleInput, was?: DbListed): Pick<DbListed, "ca
 function fileProblem(file: File): Response | null {
   if (file.size > SHEET_FILE_MAX_BYTES) return fail(413, "too_big", "Use a file of 2 MB or less.");
   const kind = kindOfFile(file.name);
-  if (!kind) return fail(422, "not_a_spreadsheet", "That isn't a spreadsheet Opencast can read: use .xlsx, .ods, .csv or .tsv.");
+  if (!kind) return fail(422, "not_a_spreadsheet", NOT_A_SHEET);
   if (kind === "xls") return fail(422, "old_excel", "Older Excel files (.xls) aren't read. Save it as .xlsx or .csv and upload that.");
+  // A253: a PDF that's a scan, or locked.
+  if (kind === "pdf" && /scan/i.test(file.name)) return fail(422, "scanned_pdf", SCANNED_PDF);
+  if (kind === "pdf" && /locked/i.test(file.name)) return fail(422, "locked_pdf", LOCKED_PDF);
   if (/empty/i.test(file.name)) return fail(422, "no_event_data", NO_SHOWS);
   return null;
 }

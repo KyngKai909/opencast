@@ -39,6 +39,7 @@
     "redis": "^4.7.1",
     "sharp": "^0.34.5",
     "stripe": "^22.6.2",
+    "unpdf": "^2.2.3",
     "viem": "^2.56.9",
     "zod": "^4.6.5"
   },
@@ -49,6 +50,7 @@
     "@types/node": "^24.3.0",
     "@types/qrcode": "^1.5.6",
     "@types/supertest": "^7.2.1",
+    "pdf-lib": "^1.17.1",
     "supertest": "^7.3.0",
     "tsx": "^4.20.6",
     "vitest": "^3.2.4"

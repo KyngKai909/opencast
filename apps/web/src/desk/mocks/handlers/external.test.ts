@@ -272,7 +272,7 @@ describe("spreadsheets (A248)", () => {
     const at = `/admin/listed-sources/${loma.id}/schedule-file`;
     expect((await form(at, { file: csv("week.csv") }, "other")).status).toBe(403);
     // (The 2 MB cap is the API's test: a 2 MB form is slow to build here.)
-    expect((await form(at, { file: csv("week.pdf") })).json.error.code).toBe("not_a_spreadsheet");
+    expect((await form(at, { file: csv("week.docx") })).json.error.code).toBe("not_a_spreadsheet");
     expect((await form(at, { file: csv("week.xls") })).json.error.code).toBe("old_excel");
     expect((await form(at, { file: csv("empty-week.csv") })).json.error.code).toBe("no_event_data");
     const res = await form(at, { file: csv("loma-week.xlsx"), timeZone: "America/Denver" });
@@ -290,6 +290,28 @@ describe("spreadsheets (A248)", () => {
     const none = await api("PATCH", `/admin/listed-sources/${loma.id}`, { body: { schedule: { source: "none" } } });
     expect(none.json.schedule).toMatchObject({ source: "none", file: null, sheet: null });
     expect((await api("PATCH", `/admin/listed-sources/${loma.id}`, { body: { schedule: { source: "file" } } })).status).toBe(409);
+  });
+});
+
+describe("PDF schedules (A253)", () => {
+  const pdf = (name: string) => ({ name, text: "%PDF-1.7\n" });
+
+  it("previews an uploaded PDF and a PDF's link as a spreadsheet's read, a PDF's: no tabs", async () => {
+    const loma = await byName("Loma Linda Community Access");
+    const up = await form("/admin/listed-sources/schedule-preview", { file: pdf("loma-week.pdf"), sourceId: loma.id });
+    expect(up.status).toBe(200);
+    expect(networkApi.previewListedSchedule.response.parse(up.json)).toMatchObject({ format: "sheet", upcoming: 28, sheet: { kind: "pdf", tab: null, tabs: [], layout: "week_grid", weekly: true, shows: 14 } });
+    const link = await form("/admin/listed-sources/schedule-preview", { calendarUrl: "https://attic.example.org/schedules/week-41.pdf", marketId: IE });
+    expect(networkApi.previewListedSchedule.response.parse(link.json)).toMatchObject({ format: "sheet", sheet: { kind: "pdf", tab: null, tabs: [], firstDay: "Monday 9/21" } });
+  });
+
+  it("refuses a scan and a locked PDF in the API's words, and keeps an uploaded PDF as a listing's schedule", async () => {
+    const loma = await byName("Loma Linda Community Access");
+    const at = `/admin/listed-sources/${loma.id}/schedule-file`;
+    expect((await form(at, { file: pdf("week-scan.pdf") })).json.error).toMatchObject({ code: "scanned_pdf", message: expect.stringContaining("a picture of the schedule (a scan)") });
+    expect((await form(at, { file: pdf("locked-week.pdf") })).json.error.code).toBe("locked_pdf");
+    const res = await form(at, { file: pdf("loma-week.pdf") });
+    expect(networkApi.uploadListedSchedule.response.parse(res.json)).toMatchObject({ schedule: { source: "file", file: { name: "loma-week.pdf", kind: "pdf" }, sheet: { kind: "pdf", tab: null, tabs: [] } } });
   });
 });
 

@@ -2,6 +2,14 @@
 
 Changes to `packages/contracts` once the apps prompt has started using it. Add a version or a new field; never change the shape of a published one.
 
+## 2026-12-19: PDF schedules (A253)
+
+Additive, no migration: one new value on a desk-only enum, and words in two endpoints' summaries.
+
+- `network.ts`: `SheetKind` gains `pdf`, a PDF read as a spreadsheet: its text rebuilt into rows and cells from where it sits on the page, then read as any sheet is (a week grid, a grid with a column of times, a list). A PDF's `SheetRead` has `tab` null and `tabs` empty. It shows in `ListedSource.schedule.sheet.kind`, `.file.kind` and `SchedulePreview.sheet.kind`; `listed_sources.sheet_read` and `sheet_file` (jsonb) hold it as they hold the other kinds.
+- `previewListedSchedule` and `uploadListedSchedule` take a `.pdf` file (2 MB at most, as before), and a schedule address that's a `.pdf` link, answers `application/pdf`, or whose bytes start `%PDF-` is read as `sheet`. New 422 codes (the error body's `code`, a string, so nothing parses differently): `scanned_pdf` (a picture of the schedule, no text to read: there's no OCR), `locked_pdf` (a password), `damaged_pdf` (it can't be opened, or took over 15 seconds), `too_many_pages` (over 50), and `too_big` for a linked PDF over 2 MB. A linked PDF that stops being readable is `calendarSync` `calendar_not_found`, as a spreadsheet link is (its airings stay).
+- How older builds tolerate it: `SheetKind` is read only by the Network desk, which ships with the API (a desk built before would reject a listing whose sheet is a PDF, so they go out together). `ExternalInfo` is unchanged: a PDF's shows reach the dial, the guide and every app as a feed's.
+
 ## 2026-10-10: Where it can air, the emails (programming Phase 6, P6.1 and P6.8)
 
 Additive, no migration.

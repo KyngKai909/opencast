@@ -2,7 +2,7 @@
 // skipped, a dated sheet whose days have passed. Every sheet here is made up.
 import { describe, expect, it } from "vitest";
 import type { SheetRead } from "@opencast/contracts";
-import { datesPassed, fileWords, isSharedGoogleLink, isSheetLink, sheetSummary, skippedWords, tabWords, zoneOptions, zoneShort, zonesNamedWords } from "./sheets";
+import { datesPassed, fileWords, isSharedGoogleLink, isSheetLink, SHEET_ACCEPT, sheetSummary, skippedWords, tabWords, zoneOptions, zoneShort, zonesNamedWords } from "./sheets";
 import { sheetDraftOf, sheetProblems } from "./SheetScheduleFields";
 
 const read: SheetRead = {
@@ -33,6 +33,17 @@ describe("what was read", () => {
     expect(zoneShort("America/Los_Angeles")).toBe("Pacific");
   });
 
+  it("names a PDF (A253): its layout as a PDF's, no tab, and the file", () => {
+    const pdf: SheetRead = { ...read, kind: "pdf", gid: null, weekly: true, shows: 14, firstDay: "Mon", lastDay: "Sun", firstDate: null, lastDate: null, timeZone: "America/Los_Angeles" };
+    expect(sheetSummary(pdf)).toBe("Read 14 shows from a PDF's week grid, Mon to Sun, every week, times in Pacific");
+    expect(sheetSummary({ ...pdf, layout: "list" })).toBe("Read 14 shows from a PDF's list, Mon to Sun, every week, times in Pacific");
+    expect(sheetSummary({ ...pdf, layout: "time_grid" })).toBe("Read 14 shows from a PDF's grid with a column of times, Mon to Sun, every week, times in Pacific");
+    expect(sheetSummary({ ...pdf, layout: null, shows: 0, firstDay: null, lastDay: null })).toBe("Read 0 shows from a PDF, times in Pacific");
+    expect(tabWords(pdf)).toBeNull();
+    expect(fileWords({ name: "loop-week.pdf", kind: "pdf", bytes: 41_000, uploadedBy: null }, "Dec 19")).toBe("loop-week.pdf, PDF, 40 KB, uploaded Dec 19");
+    expect(SHEET_ACCEPT.split(",")).toEqual(expect.arrayContaining([".pdf", "application/pdf", ".xlsx", ".csv"]));
+  });
+
   it("names the tab: a workbook's by name, a Google Sheet's by its link", () => {
     expect(tabWords(read)).toBe("The tab in the link (gid 7)");
     expect(tabWords({ ...read, gid: null })).toBe("The first tab");
@@ -57,6 +68,7 @@ describe("what was read", () => {
   it("knows a spreadsheet's link, and a Google link for editing", () => {
     expect(isSheetLink("https://docs.google.com/spreadsheets/d/e/2PACX-1vMadeUp/pubhtml")).toBe(true);
     expect(isSheetLink("https://attic.example.org/week.xlsx?dl=1")).toBe(true);
+    expect(isSheetLink("https://attic.example.org/schedules/week-41.PDF")).toBe(true);
     expect(isSheetLink("https://attic.example.org/calendar.ics")).toBe(false);
     expect(isSharedGoogleLink("https://docs.google.com/spreadsheets/d/1MadeUp/edit#gid=0")).toBe(true);
     expect(isSharedGoogleLink("https://docs.google.com/spreadsheets/d/e/2PACX-1vMadeUp/pubhtml")).toBe(false);
@@ -77,6 +89,8 @@ describe("the fields", () => {
     expect(d).toEqual({ from: "link", url: "", file: null, tab: "", timeZone: "" });
     expect(sheetProblems(d)).toEqual({ sheetUrl: expect.stringContaining("Paste the link") });
     expect(sheetProblems({ ...d, url: "https://docs.google.com/spreadsheets/d/e/2PACX-1vMadeUp/pubhtml" })).toEqual({});
+    expect(sheetProblems({ ...d, url: "https://attic.example.org/week.pdf" })).toEqual({});
+    expect(sheetProblems({ ...d, url: "https://attic.example.org/week.docx" }).sheetUrl).toBe("Paste the link to their spreadsheet: a Google Sheet, or a .csv, .tsv, .xlsx, .ods or .pdf file.");
     expect(sheetProblems({ ...d, from: "file" })).toEqual({ sheetFile: "Choose their spreadsheet file." });
     const big = new File([new Uint8Array(2 * 1024 * 1024 + 1)], "week.csv");
     expect(sheetProblems({ ...d, from: "file", file: big })).toEqual({ sheetFile: "Use a file of 2 MB or less." });
