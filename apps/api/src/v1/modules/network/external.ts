@@ -34,6 +34,9 @@
 //   made into airings at once and hourly, as a schedule entered by hand is (a sheet without dates
 //   repeats weekly; one with dates airs on them). Its times are in the listing's own time zone
 //   when it has one, else the zone the sheet names, else the market's (lib/sheetSchedule.ts).
+// - A253 (2026-12-19): or a PDF, as a spreadsheet of another kind: a .pdf link (or one answering
+//   `application/pdf`) read hourly, or a .pdf uploaded. Its text is rebuilt into rows (lib/sheetPdf.ts)
+//   and read as a sheet; a scan, a locked PDF and a damaged one each say so.
 // - A249 (2026-10-06): or a large guide. An XMLTV guide is read as it downloads, unzipped when it's
 //   gzip (lib/guideStream.ts), for the station's channel only (`#channel=`, else its name exactly;
 //   a guide of several channels with neither is `pick_channel`, never mixed), within limits on its
@@ -73,6 +76,7 @@ import type { CalendarEvent } from "../../lib/ics.js";
 import { manualAirings, manualWindow } from "../../lib/manualSchedule.js";
 import { googleSheet, googleSheetCsvUrl, kindFromName, kindFromType, readSheet, SheetError, sheetFragment, type SheetTable } from "../../lib/sheetFiles.js";
 import { readSheetSchedule, sheetAirings, type SheetSchedule } from "../../lib/sheetSchedule.js";
+import { isPdf, readPdf } from "../../lib/sheetPdf.js";
 import type { UploadedFile } from "../../http.js";
 import { clockTime } from "../../lib/time.js";
 import { publicFetch } from "../../lib/publicFetch.js";
@@ -317,7 +321,20 @@ function scheduleColumns(sc: ListedScheduleInput) {
 /** Why a schedule address (or a spreadsheet) couldn't be read, with the desk's words. */
 export class ScheduleReadError extends Error {
   constructor(
-    readonly code: "calendar_not_found" | "not_public" | "not_a_spreadsheet" | "old_excel" | "no_tab" | "pick_channel" | "not_in_guide" | "too_big",
+    readonly code:
+      | "calendar_not_found"
+      | "not_public"
+      | "not_a_spreadsheet"
+      | "old_excel"
+      | "no_tab"
+      | "pick_channel"
+      | "not_in_guide"
+      | "too_big"
+      // A253: a PDF that can't be read, and why.
+      | "scanned_pdf"
+      | "locked_pdf"
+      | "damaged_pdf"
+      | "too_many_pages",
     message: string,
     /** A249: what was read of an XMLTV guide before it stopped (its channels, its size, the limit). */
     readonly guide: GuideReadRow | null = null
@@ -330,7 +347,7 @@ export class ScheduleReadError extends Error {
 export const NOT_PUBLIC = "This Google Sheet isn't public. Publish it to the web (File, Share, Publish to web), or share it with anyone with the link, then try again.";
 const NOT_ANSWERED = "That address didn't answer with a schedule. Check the link and try again.";
 export const NO_SHOWS = "No shows with times were found in it. Each needs a title and a time (“Trigun 6:00 AM”) under a row of days, or columns like Date, Start and Title.";
-const NOT_A_SHEET = "That isn't a spreadsheet Opencast can read: use .xlsx, .ods, .csv or .tsv.";
+const NOT_A_SHEET = "That isn't a spreadsheet Opencast can read: use .xlsx, .ods, .csv, .tsv or .pdf.";
 
 /**
  * What a schedule address gave: a feed's events (A249: with what was read of an XMLTV guide), a
@@ -567,6 +584,15 @@ function sheetReadRow(table: Pick<SheetTable, "kind" | "tab" | "tabs">, sheet: S
   };
 }
 
+/**
+ * A253: a spreadsheet's rows, or a PDF's rebuilt (by its bytes, or a .pdf name or type whose bytes
+ * aren't a PDF's: a web page, or a damaged file, each said as such).
+ */
+async function readSheetBytes(bytes: Uint8Array, hint: { kind?: ReturnType<typeof kindFromName>; tab?: string | null }): Promise<SheetTable> {
+  if (isPdf(bytes) || hint.kind === "pdf") return readPdf(bytes);
+  return readSheet(bytes, hint);
+}
+
 /** A sheet that couldn't be read, in the desk's words: a Google Sheet answering with a web page isn't public. */
 function sheetProblem(e: SheetError, google: boolean): ScheduleReadError {
   if (e.code === "web_page") return google ? new ScheduleReadError("not_public", NOT_PUBLIC) : new ScheduleReadError("not_a_spreadsheet", "That address answered with a web page, not a spreadsheet.");
@@ -626,7 +652,7 @@ export async function readScheduleAt(
         return url;
       }
     })();
-    table = readSheet(bytes, { kind: google ? "google_sheet" : (kindFromName(path) ?? kindFromType(type)), tab: sheetFragment(url) });
+    table = await readSheetBytes(bytes, { kind: google ? "google_sheet" : (kindFromName(path) ?? kindFromType(type)), tab: sheetFragment(url) });
   } catch (e) {
     if (e instanceof SheetError) throw sheetProblem(e, !!google);
     throw e;
@@ -651,7 +677,7 @@ const guideView = (g: GuideReadRow): GuideRead => ({
   limit: g.limit
 });
 
-/** An uploaded spreadsheet's bytes, checked: its size, and a spreadsheet's name or type. */
+/** An uploaded spreadsheet's bytes, checked: its size, and a spreadsheet's name or type (A253: a PDF's too). */
 async function sheetFileBytes(file: UploadedFile): Promise<{ bytes: Uint8Array; kind: ReturnType<typeof kindFromName> }> {
   if (file.size > SHEET_FILE_MAX_BYTES) throw refused("too_big", SHEET_FILE_TOO_BIG);
   const kind = kindFromName(file.originalName) ?? kindFromType(file.mimeType);
@@ -661,10 +687,10 @@ async function sheetFileBytes(file: UploadedFile): Promise<{ bytes: Uint8Array; 
 }
 
 /** A sheet read from a file, or the API's refusal: what it couldn't read, or that it found no shows. */
-function readSheetFile(bytes: Uint8Array, kind: ReturnType<typeof kindFromName>, tab: string | null, now: Date): { table: SheetTable; sheet: SheetSchedule } {
+async function readSheetFile(bytes: Uint8Array, kind: ReturnType<typeof kindFromName>, tab: string | null, now: Date): Promise<{ table: SheetTable; sheet: SheetSchedule }> {
   let table: SheetTable;
   try {
-    table = readSheet(bytes, { kind, tab });
+    table = await readSheetBytes(bytes, { kind, tab });
   } catch (e) {
     if (e instanceof SheetError) {
       const p = sheetProblem(e, false);
@@ -1421,8 +1447,11 @@ export function createExternal({ deps, services }: ModuleContext, helpers: { cre
     } catch (e) {
       // A248: a Google Sheet that isn't public says so; A249: a guide with no channel picked, without
       // the one named, or past a limit, too (with what was read of it); anything else that can't be
-      // read isn't found. What was stored stays.
-      const code = e instanceof ScheduleReadError && ["not_public", "pick_channel", "not_in_guide", "too_big"].includes(e.code) ? (e.code as "not_public" | "pick_channel" | "not_in_guide" | "too_big") : "calendar_not_found";
+      // read isn't found. What was stored stays. A253: a linked PDF over 2 MB isn't a guide past a limit: not found.
+      const code =
+        e instanceof ScheduleReadError && (["not_public", "pick_channel", "not_in_guide"].includes(e.code) || (e.code === "too_big" && e.guide))
+          ? (e.code as "not_public" | "pick_channel" | "not_in_guide" | "too_big")
+          : "calendar_not_found";
       const guide = e instanceof ScheduleReadError && e.guide ? { guideRead: e.guide, scheduleFormat: "xmltv" as const, sheetRead: null } : {};
       await db
         .update(LS)
@@ -2080,7 +2109,7 @@ export function createExternal({ deps, services }: ModuleContext, helpers: { cre
       let answer: ScheduleAnswer;
       if (file) {
         const { bytes, kind } = await sheetFileBytes(file);
-        answer = { format: "sheet", gid: null, ...readSheetFile(bytes, kind, input.sheet ?? null, now) };
+        answer = { format: "sheet", gid: null, ...(await readSheetFile(bytes, kind, input.sheet ?? null, now)) };
       } else {
         try {
           answer = await readScheduleAt(input.calendarUrl!, input.calendarFormat ?? null, fetchFn, { name: row?.name, streamUrl: row?.streamUrl }, input.timeZone ?? market, now);
@@ -2138,7 +2167,7 @@ export function createExternal({ deps, services }: ModuleContext, helpers: { cre
       if (!file) throw badRequest("Choose a spreadsheet file.", { file: "Required" });
       const now = deps.clock.now();
       const { bytes, kind } = await sheetFileBytes(file);
-      const { table, sheet } = readSheetFile(bytes, kind, input.sheet ?? null, now);
+      const { table, sheet } = await readSheetFile(bytes, kind, input.sheet ?? null, now);
       const market = await services.stations.timezoneOf(row.stationId);
       const timeZone = input.timeZone ?? null;
       const sheetFile: SheetFileRow = { name: file.originalName.slice(0, 200), kind: table.kind, bytes: file.size, uploadedAt: now.toISOString(), uploadedBy: user?.id ?? null, entries: sheet.entries };

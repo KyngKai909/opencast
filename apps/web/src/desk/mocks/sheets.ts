@@ -3,7 +3,10 @@
 // canned read of a made-up channel's week grid (Attic Channel, a volunteer channel whose sheet says
 // "eastern standard time"), except a shared link whose id has "private" in it, which answers as a
 // sheet that isn't public. An uploaded file answers a canned weekday sheet (it repeats weekly);
-// one named with "empty" has no times in it. The API's rules for size and type apply.
+// one named with "empty" has no times in it. The API's rules for size and type apply. A253
+// (2026-12-19): a PDF is a spreadsheet of another kind: a .pdf link answers the canned week (as a
+// PDF's, no tabs), an uploaded .pdf the canned weekday sheet; one named with "scan" is a picture of
+// the schedule with no text to read, and one named with "locked" has a password.
 
 import type { SchedulePreview, SheetKind, SheetRead } from "@opencast/contracts";
 
@@ -12,19 +15,23 @@ export const NY = "America/New_York";
 /** The API's words for a sheet that isn't public, and for one without times. */
 export const NOT_PUBLIC = "This Google Sheet isn't public. Publish it to the web (File, Share, Publish to web), or share it with anyone with the link, then try again.";
 export const NO_SHOWS = "No shows with times were found in it. Each needs a title and a time (“Trigun 6:00 AM”) under a row of days, or columns like Date, Start and Title.";
+/** A253: the API's words for a PDF it can't read. */
+export const SCANNED_PDF = "This PDF is a picture of the schedule (a scan), so there's no text to read. Ask for the PDF the schedule was made from, or a spreadsheet.";
+export const LOCKED_PDF = "This PDF is locked with a password, so it can't be read. Ask for a copy without a password, or a spreadsheet.";
+export const NOT_A_SHEET = "That isn't a spreadsheet Opencast can read: use .xlsx, .ods, .csv, .tsv or .pdf.";
 
 /** The mock's sheet link for Attic Channel (made up). */
 export const ATTIC_SHEET = "https://docs.google.com/spreadsheets/d/e/2PACX-1vMockAtticChannelWeek/pubhtml?gid=7";
 
 /** A Google Sheet's link, or a spreadsheet file's (the API's rule). */
-export const isSheetLink = (url: string) => /^https:\/\/docs\.google\.com\/spreadsheets\/(u\/\d+\/)?d\//i.test(url) || /\.(csv|tsv|tab|xlsx|ods)([?#]|$)/i.test(url.split("#")[0]!);
+export const isSheetLink = (url: string) => /^https:\/\/docs\.google\.com\/spreadsheets\/(u\/\d+\/)?d\//i.test(url) || /\.(csv|tsv|tab|xlsx|ods|pdf)([?#]|$)/i.test(url.split("#")[0]!);
 
 /** A shared Google link the mock treats as not shared with anyone with the link. */
 export const notPublicLink = (url: string) => /docs\.google\.com\/spreadsheets\/(u\/\d+\/)?d\/(?!e\/)[^/]*private/i.test(url);
 
-const kindOfLink = (url: string): SheetKind => (/docs\.google\.com/i.test(url) ? "google_sheet" : (/\.(csv|tsv|xlsx|ods)/i.exec(url)?.[1]?.toLowerCase() as SheetKind | undefined) ?? "csv");
+const kindOfLink = (url: string): SheetKind => (/docs\.google\.com/i.test(url) ? "google_sheet" : (/\.(csv|tsv|xlsx|ods|pdf)/i.exec(url)?.[1]?.toLowerCase() as SheetKind | undefined) ?? "csv");
 export const kindOfFile = (name: string): SheetKind | "xls" | null => {
-  const ext = /\.(csv|tsv|tab|xlsx|ods|xls)$/i.exec(name)?.[1]?.toLowerCase();
+  const ext = /\.(csv|tsv|tab|xlsx|ods|xls|pdf)$/i.exec(name)?.[1]?.toLowerCase();
   return !ext ? null : ext === "tab" ? "tsv" : (ext as SheetKind | "xls");
 };
 
@@ -68,7 +75,7 @@ export function atticRead(url: string, timeZone: string | null, now: Date): Shee
   const kind = kindOfLink(url);
   return {
     kind,
-    tab: kind === "google_sheet" || kind === "csv" || kind === "tsv" ? null : "Week",
+    tab: kind === "xlsx" || kind === "ods" ? "Week" : null,
     gid: kind === "google_sheet" ? gid : null,
     tabs: kind === "xlsx" || kind === "ods" ? ["Week", "Last week"] : [],
     layout: "week_grid",

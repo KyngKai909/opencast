@@ -250,3 +250,22 @@ describe("the same brand on one channel", () => {
     await waitFor(() => expect(screen.queryByText("Riverside County Library Live")).toBeNull());
   });
 });
+
+describe("A spreadsheet or a PDF (A253)", () => {
+  it("takes a PDF's link or file, and says what was read from it as a PDF's", async () => {
+    renderAt(`${PAGE}?add=1`);
+    const d = await screen.findByRole("dialog", { name: "List a source" });
+    fireEvent.click(within(d).getByRole("radio", { name: "A spreadsheet" }));
+    expect(within(d).getByText(/or a link to a \.csv, \.tsv, \.xlsx, \.ods or \.pdf file\. Read again every hour\./)).toBeTruthy();
+    fireEvent.change(within(d).getByLabelText("Spreadsheet link"), { target: { value: "https://attic.example.org/schedules/week-41.pdf" } });
+    fireEvent.click(within(d).getByRole("button", { name: "Check it" }));
+    expect(await within(d).findByText("Read 152 shows from a PDF's week grid, Monday 9/21 to Sunday 9/27, times in Eastern.")).toBeTruthy();
+    // The file: the picker takes a PDF, and the note says a scan can't be read.
+    fireEvent.click(within(d).getByRole("radio", { name: "Upload a spreadsheet" }));
+    expect(within(d).getByText(/An \.xlsx, \.ods, \.csv, \.tsv or \.pdf file, 2 MB at most\..*A PDF is read for its text: a scan of a printed schedule has none\./)).toBeTruthy();
+    const input = within(d).getByLabelText("Spreadsheet file") as HTMLInputElement;
+    expect(input.accept.split(",")).toEqual(expect.arrayContaining([".pdf", "application/pdf"]));
+    fireEvent.change(input, { target: { files: [new File(["%PDF-1.7"], "loma-week.pdf", { type: "application/pdf" })] } });
+    expect(within(d).getByText("loma-week.pdf")).toBeTruthy();
+  });
+});

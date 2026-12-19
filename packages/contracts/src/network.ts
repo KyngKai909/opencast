@@ -301,6 +301,8 @@ export type ScheduleFormat = z.infer<typeof ScheduleFormat>;
 // Added 2026-10-06 (A248): `sheet`, a spreadsheet: a Google Sheet (published, or shared with anyone
 // with the link; read as its CSV export, the tab its `gid` names or the first), or a link to a
 // .csv, .tsv, .xlsx or .ods file (the first sheet, or the one a `#sheet=<name>` fragment names).
+// Added 2026-12-19 (A253): or a PDF (a link ending .pdf, or answering `application/pdf`), its text
+// rebuilt into rows and read as a spreadsheet is.
 
 /** A248: whether `name` is a time zone the platform knows ("America/New_York", "UTC"). */
 export function isTimeZone(name: string): boolean {
@@ -323,8 +325,8 @@ export const TimeZoneName = z.string().min(1).max(64).refine(isTimeZone, "A time
 export const SheetLayout = z.enum(["week_grid", "time_grid", "list"]);
 export type SheetLayout = z.infer<typeof SheetLayout>;
 
-/** A248: what kind of spreadsheet it was. */
-export const SheetKind = z.enum(["google_sheet", "csv", "tsv", "xlsx", "ods"]);
+/** A248: what kind of spreadsheet it was. Added 2026-12-19 (A253): `pdf`, a PDF read as one (its text rebuilt into rows; no tabs). */
+export const SheetKind = z.enum(["google_sheet", "csv", "tsv", "xlsx", "ods", "pdf"]);
 export type SheetKind = z.infer<typeof SheetKind>;
 
 /**
@@ -1190,7 +1192,7 @@ export const networkApi = {
     path: "/admin/listed-sources/schedule-preview",
     auth: "admin",
     summary:
-      "A248: read a schedule address now, or an uploaded spreadsheet (`file`: .xlsx, .ods, .csv or .tsv, 2 MB at most), and say what it would give, without saving anything: the format, what was read from a spreadsheet (its layout, tab, days, time zone and the cells skipped), how many airings are to come and the first 8. `marketId` (a new listing) or `sourceId` (a listing) gives the market's time zone; `timeZone` overrides it, as the listing's own setting would. `sheet` picks a file's tab by name. 400 without an address or a file (or with both); 422 `not_public` (a Google Sheet that isn't published or shared with anyone with the link), `calendar_not_found` (the address didn't answer), `no_event_data` (nothing with a title and a time in it), `not_a_spreadsheet`, `old_excel` (.xls), `no_tab`; 413 `too_big` (over 2 MB, cut off as it's sent).",
+      "A248: read a schedule address now, or an uploaded spreadsheet (`file`: .xlsx, .ods, .csv or .tsv, or, A253, a .pdf; 2 MB at most), and say what it would give, without saving anything: the format, what was read from a spreadsheet (its layout, tab, days, time zone and the cells skipped), how many airings are to come and the first 8. `marketId` (a new listing) or `sourceId` (a listing) gives the market's time zone; `timeZone` overrides it, as the listing's own setting would. `sheet` picks a file's tab by name. 400 without an address or a file (or with both); 422 `not_public` (a Google Sheet that isn't published or shared with anyone with the link), `calendar_not_found` (the address didn't answer), `no_event_data` (nothing with a title and a time in it), `not_a_spreadsheet`, `old_excel` (.xls), `no_tab`; A253, a PDF: `scanned_pdf` (a picture of the schedule, no text), `locked_pdf` (a password), `damaged_pdf`, `too_many_pages` (over 50), `too_big` (a linked PDF over 2 MB); 413 `too_big` (over 2 MB, cut off as it's sent).",
     multipart: true,
     body: z.object({
       calendarUrl: z.url().optional(),
@@ -1224,7 +1226,7 @@ export const networkApi = {
     path: "/admin/listed-sources/:sourceId/schedule-file",
     auth: "admin",
     summary:
-      "A248: a listing's schedule from an uploaded spreadsheet (`file`: .xlsx, .ods, .csv or .tsv, 2 MB at most; formulas and macros are never run, only the values the file holds are read). What's read is kept as the listing's schedule (`schedule.source` `file`; the file itself isn't kept) and made into airings at once and hourly: on its dates, or, for a sheet whose days have no dates, every week for the next 14 days. `timeZone` is the listing's own setting for its times (left out: a zone the sheet names, else the market's); `sheet` picks a tab by name (else the first). Kept in the listing's history (`scheduleFile`). 400 without a file; 413 `too_big` (over 2 MB, cut off as it's sent); 422 `not_a_spreadsheet`, `old_excel` (.xls: save it as .xlsx), `no_tab`, `no_event_data` (nothing with a title and a time in it); 409 `removed`.",
+      "A248: a listing's schedule from an uploaded spreadsheet (`file`: .xlsx, .ods, .csv or .tsv, or, A253, a .pdf; 2 MB at most; formulas, macros and a PDF's scripts are never run, only the values or text the file holds are read). What's read is kept as the listing's schedule (`schedule.source` `file`; the file itself isn't kept) and made into airings at once and hourly: on its dates, or, for a sheet whose days have no dates, every week for the next 14 days. `timeZone` is the listing's own setting for its times (left out: a zone the sheet names, else the market's); `sheet` picks a tab by name (else the first). Kept in the listing's history (`scheduleFile`). 400 without a file; 413 `too_big` (over 2 MB, cut off as it's sent); 422 `not_a_spreadsheet`, `old_excel` (.xls: save it as .xlsx), `no_tab`, `no_event_data` (nothing with a title and a time in it), A253's `scanned_pdf`, `locked_pdf`, `damaged_pdf`, `too_many_pages`; 409 `removed`.",
     params: z.object({ sourceId: Id }),
     multipart: true,
     body: z.object({ timeZone: TimeZoneName.optional(), sheet: z.string().max(100).optional() }),

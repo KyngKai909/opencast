@@ -449,7 +449,7 @@ export interface SheetEntryRow {
 
 /** What was read from a spreadsheet (A248), as `ListedSource.schedule.sheet` shows it, plus the zone it names. */
 export interface SheetReadRow {
-  kind: "google_sheet" | "csv" | "tsv" | "xlsx" | "ods";
+  kind: "google_sheet" | "csv" | "tsv" | "xlsx" | "ods" | "pdf";
   tab: string | null;
   gid: string | null;
   tabs: string[];
