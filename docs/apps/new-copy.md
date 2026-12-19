@@ -1497,3 +1497,16 @@ For review. The emails are notices (in the app too), laid out by `renderEmail`.
 | The guide (XMLTV), a slot not cleared for other apps | title "Airing on Opencast"; description "On Opencast only. Watch it on {BEAT}, channel {12.1}, in the Opencast app." (no sub-title, category, episode or rating) |
 | By outlet, on the licence's minutes | "{Opencast 5,220} min, {Relays 1,395} min, {Other apps 310} min" (the outlet's words from `OUTLET_WORDS`) |
 | The API's log line (playout), when the other apps' slate isn't prepared | "{BEAT}: the other apps' "Airing on Opencast" slate isn't prepared yet, so {Night Reel} (not cleared for them) shows the station ID in its place" ("… holds the playlist until it is" with no station ID ready either) |
+
+## PDF schedules (A253, 2026-12-19)
+
+For review. Viewers see nothing new: a PDF's shows appear in the guide, on the dial and on the station page like a feed's. The labels stay A248's ("A spreadsheet", "Upload a spreadsheet", "Spreadsheet link", "Spreadsheet file"); what they take now names PDF. The API's refusals are its own words, shown as they come.
+
+| Where | Words |
+|---|---|
+| A spreadsheet, the link's help | "A Google Sheet, published to the web or shared with anyone with the link, or a link to a .csv, .tsv, .xlsx, .ods or .pdf file. Read again every hour. A tab in the link is the one read." |
+| A spreadsheet, the file's line | "An .xlsx, .ods, .csv, .tsv or .pdf file, 2 MB at most. What's read from it is kept, not the file: upload it again when their schedule changes. Formulas and macros are never run. A PDF is read for its text: a scan of a printed schedule has none." (the file picker takes .pdf too) |
+| A spreadsheet, checking it, what was read | "Read {14} shows from {a PDF's week grid / a PDF's grid with a column of times / a PDF's list}, {Mon} to {Sun}, every week, times in {Pacific}." (no layout found: "from a PDF"); no "Tab" line for a PDF |
+| A spreadsheet, problems | "Paste the link to their spreadsheet: a Google Sheet, or a .csv, .tsv, .xlsx, .ods or .pdf file." |
+| A listing's details, Spreadsheet file | "{loma-week.pdf}, PDF, {40 KB}, uploaded {Dec 19} by {Dee A.}" |
+| The API's refusals (and the mock's) | "This PDF is a picture of the schedule (a scan), so there's no text to read. Ask for the PDF the schedule was made from, or a spreadsheet."; "This PDF is locked with a password, so it can't be read. Ask for a copy without a password, or a spreadsheet."; "This PDF couldn't be opened: it may be damaged, or not a PDF. Download it again, or ask for a spreadsheet."; "This PDF took too long to read. Ask for a simpler one, or a spreadsheet."; "This PDF has more than 50 pages, too many to read as a schedule. Ask for just the pages of the weeks you need, or a spreadsheet."; "This PDF is over 2 MB, too big to read as a schedule. Ask for a smaller one, or a spreadsheet."; "That address answered with a web page, not a PDF."; and A248's, changed: "That isn't a spreadsheet Opencast can read: use .xlsx, .ods, .csv, .tsv or .pdf." |

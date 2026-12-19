@@ -22,7 +22,7 @@
 // says so, and offers entering it by hand.
 //
 // A248 (2026-10-06): and "A spreadsheet" (SheetScheduleFields): a Google Sheet's link (or a .csv,
-// .tsv, .xlsx or .ods file's), saved as a feed in the format `sheet`, or a file uploaded once the
+// .tsv, .xlsx or .ods file's; A253, a .pdf's), saved as a feed in the format `sheet`, or a file uploaded once the
 // listing is saved (a new listing is listed first, then its file uploaded); its zone, worked out or
 // chosen; "Check it" first, to see what's read.
 //

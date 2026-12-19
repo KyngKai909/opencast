@@ -434,7 +434,9 @@ export function ffmpegTranscoder(options: { preset?: string; threads?: number } 
     if (videoIn && videos.length) {
       const filters = videoIn === "0:v" && src.kind === "file" ? pictureFilters(picture) : [`fps=${FPS}`, "format=yuv420p"];
       graph.push(`[${videoIn}]${filters.join(",")},split=${videos.length}${videos.map((_, i) => `[s${i}]`).join("")}`);
-      videos.forEach((r, i) => graph.push(`[s${i}]scale=w=${r.width}:h=${r.height}:force_original_aspect_ratio=decrease,pad=${r.width}:${r.height}:(ow-iw)/2:(oh-ih)/2,setsar=1[v${i}]`));
+      // BT.709 on the frames too, not only the encoder's flags: FFmpeg 8 writes a stream's tags from
+      // its frames, and an SDR source's frames say "unknown" (it kept the matrix and dropped the rest).
+      videos.forEach((r, i) => graph.push(`[s${i}]scale=w=${r.width}:h=${r.height}:force_original_aspect_ratio=decrease,pad=${r.width}:${r.height}:(ow-iw)/2:(oh-ih)/2,setsar=1,setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv[v${i}]`));
     }
     const fades = `afade=t=in:d=${EDGE_FADE_MS / 1000},afade=t=out:st=${fadeOut.toFixed(3)}:d=${EDGE_FADE_MS / 1000}`;
     const level = levelled ? `loudnorm=I=${TARGET_LUFS}:TP=-2:LRA=11,` : "";

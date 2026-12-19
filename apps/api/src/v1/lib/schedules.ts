@@ -10,6 +10,8 @@
 // A248 (2026-10-06): or a spreadsheet (`sheet`): a Google Sheet, a .csv, .tsv, .xlsx or .ods file, or
 // an answer that's a spreadsheet's type or a workbook's bytes. Its rows are read by lib/sheetFiles.ts
 // and its schedule by lib/sheetSchedule.ts, from the answer's bytes (network/external.ts).
+// A253 (2026-12-19): a PDF is a spreadsheet of another kind: a .pdf address, `application/pdf`, or
+// bytes that start `%PDF-` (lib/sheetPdf.ts rebuilds its rows).
 
 import { parseIcs, type CalendarEvent } from "./ics.js";
 import { parseJsonLdEvents } from "./jsonLd.js";
@@ -37,8 +39,8 @@ function looksDelimited(text: string): boolean {
 export function detectScheduleFormat(url: string, contentType: string | null, text: string): ScheduleFormat {
   const path = url.split(/[?#]/)[0].toLowerCase();
   if (path.endsWith(".ics") || /text\/calendar/i.test(contentType ?? "")) return "ical";
-  // A248: a spreadsheet's address or type, or a workbook's bytes (a zip).
-  if (isSheetAddress(url) || kindFromType(contentType) || text.startsWith("PK\u0003\u0004")) return "sheet";
+  // A248: a spreadsheet's address or type, or a workbook's bytes (a zip); A253, or a PDF's.
+  if (isSheetAddress(url) || kindFromType(contentType) || text.startsWith("PK\u0003\u0004") || text.startsWith("%PDF-")) return "sheet";
   const head = text.trimStart().slice(0, 400);
   if (head.startsWith("BEGIN:VCALENDAR")) return "ical";
   if (isWebpage(contentType, head)) return "webpage";

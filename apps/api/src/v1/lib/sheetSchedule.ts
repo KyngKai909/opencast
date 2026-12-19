@@ -398,6 +398,9 @@ function dayHeader(cells: string[]): Map<number, DayLabel> | null {
   return labels.size >= 2 ? labels : null;
 }
 
+/** A row that starts a section: a header of days (a grid) or of column names (a list). A PDF's rows are rebuilt around them (lib/sheetPdf.ts). */
+export const isHeaderRow = (cells: string[]) => !!dayHeader(cells) || !!listColumns(cells);
+
 interface Reader {
   entries: SheetEntry[];
   skip(text: string, where: string, why: SkipWhy): void;
